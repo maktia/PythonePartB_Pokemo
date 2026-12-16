@@ -1792,8 +1792,9 @@ function renderAllLiveCharts() {
   ];
   const pastelZ = pastelCountries.map((_, idx) => (idx % 6) / 5);
 
+  const maxPGlobal = Math.max(...probs);
   const regStats = REGIONS_GEO.map(reg => {
-    let probSum = 0, weightedBST = 0, rawCnt = 0, rawBST = 0;
+    let probSum = 0, weightedBST = 0, rawCnt = 0, rawBST = 0, activeCnt = 0;
     const cands = [];
     POKEMON.forEach((p, i) => {
       if (p.gen === reg.gen) {
@@ -1801,15 +1802,19 @@ function renderAllLiveCharts() {
         rawBST += p.total;
         probSum += probs[i];
         weightedBST += probs[i] * p.total;
+        if (state.asked.length === 0 || probs[i] >= maxPGlobal * 0.12) activeCnt++;
         cands.push({ zh: p.zh, p: probs[i] });
       }
     });
     cands.sort((a, b) => b.p - a.p);
     const avgBST = probSum > 1e-6 ? Math.round(weightedBST / probSum) : Math.round(rawBST / Math.max(1, rawCnt));
+    const probPct = +(probSum * 100).toFixed(1);
+    if (probPct === 0) activeCnt = 0;
     return {
       ...reg,
       rawCnt,
-      probPct: +(probSum * 100).toFixed(1),
+      activeCnt,
+      probPct,
       avgBST,
       top2: cands.slice(0, 2).map(c => c.zh).join("、"),
     };
@@ -1894,7 +1899,7 @@ function renderAllLiveCharts() {
     });
   }
 
-  // Render bottom 6-region proportion & count summary strip (clickable to fly to region!)
+  // Render bottom 6-region proportion & live remaining count summary strip (clickable to fly to region!)
   const maxPct = Math.max(...regStats.map(r => r.probPct));
   const regStrip = document.getElementById("mapRegionSummary");
   if (regStrip) {
@@ -1902,7 +1907,7 @@ function renderAllLiveCharts() {
       <div class="map-reg-pill ${r.probPct === maxPct && r.probPct > 0 ? "lead" : ""}" onclick="focusMapRegion(${r.gen})" title="點擊跳轉至 ${r.name}">
         <div class="rn">${r.name.split(" ")[0]} (Gen ${r.gen})</div>
         <div class="rp">${r.probPct}%</div>
-        <div class="rc">收錄 ${r.rawCnt} 隻</div>
+        <div class="rc">剩餘 <strong>${r.activeCnt}</strong> / ${r.rawCnt} 隻</div>
       </div>
     `).join("");
   }
